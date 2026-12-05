@@ -67,6 +67,7 @@ lmt prepare kino.mp4 --to uz --mt ollama --mt-model qwen2.5:7b
 - **O'zbekcha**: Meta MMS — `pip install -e '.[mms]'`, keyin `--tts mms` (standart model
   `facebook/mms-tts-uzb-script_cyrillic`, birinchi marta yuklanadi; lotin matn avtomatik kirillga o'giriladi).
   Litsenziya CC-BY-NC.
+- Piper'da hozircha o'zbek ovozi **yo'q** (rus, ingliz, turk, qozoq va boshqalar bor).
 - **Rus, ingliz va boshqalar**: [Piper ovozlari](https://huggingface.co/rhasspy/piper-voices) —
   `.onnx` va `.onnx.json` fayllarini yuklab, `--tts piper --tts-model ru_RU-irina-medium.onnx`.
 
@@ -76,6 +77,9 @@ lmt prepare kino.mp4 --to uz --mt ollama --mt-model qwen2.5:7b
 # Faqat o'zbekcha subtitr (til avtomatik aniqlanadi)
 lmt prepare kino.mp4 --to uz
 
+# --to berilmasa, qaysi tilga tarjima qilishni so'raydi
+lmt prepare kino.mp4
+
 # Subtitr + o'zbekcha ovoz + hammasi bitta mkv faylda
 lmt prepare kino.mp4 --to uz --voice --tts mms --mux
 
@@ -83,7 +87,7 @@ lmt prepare kino.mp4 --to uz --voice --tts mms --mux
 lmt prepare "https://youtu.be/..." --to ru --voice --tts-model ru_RU-irina-medium.onnx --mux -o ~/Videos
 
 # GPU'siz kompyuter
-lmt prepare kino.mp4 --to uz --asr-model small --device cpu --compute-type int8
+lmt prepare kino.mp4 --to uz --asr-model small   # CPU'da avtomatik int8
 ```
 
 Tayyor fayllarni ko'rish:

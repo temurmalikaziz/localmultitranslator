@@ -43,6 +43,7 @@ class FasterWhisperASR:
             vad_filter=True,  # Silero VAD: musiqa/jimlikdagi "gallyutsinatsiya"ni kamaytiradi
             vad_parameters={"min_silence_duration_ms": 500},
             condition_on_previous_text=False,
+            language_detection_segments=4,  # kino musiqa bilan boshlansa ham tilni to'g'ri topish uchun
         )
         lang = info.language
         total = max(info.duration, 1e-6)

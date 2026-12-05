@@ -104,10 +104,21 @@ def encode_audio(samples: np.ndarray, rate: int, out_path: Path) -> Path:
     return out_path
 
 
+def probe_streams(path: Path) -> list[dict]:
+    out = _run(["ffprobe", "-v", "error", "-show_entries", "stream=index,codec_type,codec_name",
+                "-of", "json", str(path)])
+    return json.loads(out).get("streams", [])
+
+
 def mux(video: Path, out_path: Path, dub_audio: Path | None, srt: Path | None,
         lang3: str, title: str = "LMT") -> Path:
     """Asl video + qo'shimcha audio trek + subtitr -> bitta .mkv (qayta kodlashsiz).
-    Dublyaj trek birinchi (default) audio qilib belgilanadi."""
+    Dublyaj trek birinchi (default) audio qilib belgilanadi. Asl subtitrlar (PGS, VobSub, ASS)
+    va shriftlar o'zgarishsiz ko'chiriladi; faqat mp4'dagi mov_text srt'ga o'giriladi."""
+    streams = probe_streams(video)
+    src_audio = [s for s in streams if s.get("codec_type") == "audio"]
+    src_subs = [s for s in streams if s.get("codec_type") == "subtitle"]
+
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(video)]
     n = 1
     audio_idx = sub_idx = None
@@ -123,20 +134,18 @@ def mux(video: Path, out_path: Path, dub_audio: Path | None, srt: Path | None,
     cmd += ["-map", "0:a?", "-map", "0:s?"]
     if sub_idx is not None:
         cmd += ["-map", f"{sub_idx}:s"]
-    cmd += ["-c", "copy"]
-    if sub_idx is not None:
-        cmd += ["-c:s", "srt"]
+    cmd += ["-map", "0:t?", "-c", "copy"]
+    for i, s in enumerate(src_subs):
+        if s.get("codec_name") == "mov_text":
+            cmd += [f"-c:s:{i}", "srt"]
     if audio_idx is not None:
         cmd += ["-metadata:s:a:0", f"language={lang3}", "-metadata:s:a:0", f"title={title}",
                 "-disposition:a:0", "default"]
+        for k in range(1, len(src_audio) + 1):
+            cmd += [f"-disposition:a:{k}", "0"]
     if sub_idx is not None:
-        cmd += [f"-metadata:s:s:{_count_sub_streams(video)}", f"language={lang3}"]
+        j = len(src_subs)
+        cmd += [f"-metadata:s:s:{j}", f"language={lang3}", f"-metadata:s:s:{j}", f"title={title}"]
     cmd.append(str(out_path))
     _run(cmd)
     return Path(out_path)
-
-
-def _count_sub_streams(path: Path) -> int:
-    out = _run(["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries", "stream=index",
-                "-of", "json", str(path)])
-    return len(json.loads(out).get("streams", []))

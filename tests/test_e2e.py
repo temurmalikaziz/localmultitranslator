@@ -86,3 +86,46 @@ def test_prepare_full(video, tmp_path):
 def test_same_language_skips_mt(video, tmp_path):
     res = prepare(video, "en", FakeASR(), None, None, out_dir=tmp_path, log=lambda *_: None)
     assert "Hello there." in res.target_srt.read_text() and res.dub_audio is None
+
+
+def _streams(path):
+    return json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)],
+                                     capture_output=True, check=True).stdout)["streams"]
+
+
+SRT = "1\n00:00:01,000 --> 00:00:02,000\nOriginal sub\n"
+ASS = """[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\\b1}Styled{\\b0} sub
+"""
+
+
+@pytest.mark.parametrize("container,sub_codec,expect", [("mp4", "mov_text", "subrip"), ("mkv", "ass", "ass")])
+def test_mux_keeps_source_subtitles(tmp_path, container, sub_codec, expect):
+    sub = tmp_path / ("s.srt" if sub_codec == "mov_text" else "s.ass")
+    sub.write_text(SRT if sub_codec == "mov_text" else ASS, encoding="utf-8")
+    src = tmp_path / f"movie.{container}"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=160x90:d=4",
+                    "-f", "lavfi", "-i", "sine=frequency=220:duration=4", "-i", str(sub),
+                    "-map", "0", "-map", "1", "-map", "2", "-shortest",
+                    "-c:v", "libx264", "-c:a", "aac", "-c:s", sub_codec, str(src)], check=True)
+    res = prepare(src, "uz", FakeASR4(), FakeMT(), FakeTTS(), out_dir=tmp_path / "o", do_mux=True,
+                  log=lambda *_: None)
+    st = _streams(res.muxed)
+    audio = [s for s in st if s["codec_type"] == "audio"]
+    subs = [s for s in st if s["codec_type"] == "subtitle"]
+    assert [a["disposition"]["default"] for a in audio] == [1, 0]
+    assert [s["codec_name"] for s in subs] == [expect, "subrip"]
+    assert subs[1]["tags"]["language"] == "uzb"
+
+
+class FakeASR4(FakeASR):
+    def transcribe(self, audio, language=None, progress=None):
+        return Transcript([Segment(0.5, 1.5, "Hi.", "en"), Segment(2.0, 3.0, "Bye.", "en")], "en", 0.9)

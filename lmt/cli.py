@@ -25,7 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     pr = sub.add_parser("prepare", help="Videoni oldindan tarjima qilish: subtitr (+ ovoz, + mkv)")
     pr.add_argument("input", help="Video/audio fayl yoki URL (YouTube va h.k.)")
-    pr.add_argument("--to", required=True, dest="target", help="Maqsad til, masalan uz, ru, en")
+    pr.add_argument("--to", dest="target", help="Maqsad til, masalan uz, ru, en (berilmasa, so'raladi)")
     pr.add_argument("--from", dest="source", default="auto", help="Manba til (standart: auto)")
     pr.add_argument("-o", "--out-dir", type=Path, help="Natijalar papkasi (standart: video yonida)")
     pr.add_argument("--voice", action="store_true", help="Ovozli dublyaj trekini ham yaratish")
@@ -36,7 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--asr-model", default="large-v3-turbo",
                    help="Whisper modeli: tiny/base/small/medium/large-v3/large-v3-turbo yoki papka yo'li")
     g.add_argument("--device", default="auto", help="auto | cpu | cuda")
-    g.add_argument("--compute-type", default="default", help="faster-whisper compute_type (int8, float16...)")
+    g.add_argument("--compute-type", default="auto",
+                   help="auto (GPU: float16, CPU: int8) | int8 | float16 | float32 ...")
 
     g = pr.add_argument_group("MT (tarjima)")
     g.add_argument("--mt", choices=["nllb", "ollama"], default="nllb")
@@ -74,6 +75,33 @@ def make_tts(args):
     return PiperTTS(args.tts_model)
 
 
+def ask_target() -> str:
+    from .langs import LANGS
+    if not sys.stdin.isatty():
+        raise ValueError("Maqsad tilini --to bilan bering (masalan --to uz)")
+    print("Qaysi tilga tarjima qilinsin?")
+    codes = list(LANGS)
+    for i in range(0, len(codes), 4):
+        print("   " + "".join(f"{c:>3} {LANGS[c][1]:<13}" for c in codes[i:i + 4]))
+    while True:
+        ans = input("Til kodi [uz]: ").strip().lower() or "uz"
+        if ans in LANGS or "_" in ans:
+            return ans
+        print(f"'{ans}' noma'lum. Yuqoridagi kodlardan birini kiriting.")
+
+
+def resolve_compute(device: str, compute_type: str) -> tuple[str, str]:
+    if compute_type != "auto":
+        return device, compute_type
+    try:
+        import ctranslate2
+        has_gpu = ctranslate2.get_cuda_device_count() > 0
+    except Exception:
+        has_gpu = False
+    use_gpu = device == "cuda" or (device == "auto" and has_gpu)
+    return device, ("float16" if use_gpu else "int8")
+
+
 def cmd_prepare(args) -> int:
     from .asr import FasterWhisperASR
     from .dub import DubSettings
@@ -81,6 +109,8 @@ def cmd_prepare(args) -> int:
     from .pipeline import fetch_url, is_url, prepare
 
     src = None if args.source == "auto" else args.source
+    if not args.target:
+        args.target = ask_target()
     inp = args.input
     if is_url(inp):
         path = fetch_url(inp, args.out_dir or Path.cwd())
@@ -90,11 +120,18 @@ def cmd_prepare(args) -> int:
             print(f"Fayl topilmadi: {path}", file=sys.stderr)
             return 2
 
-    # Og'ir modellarni boshida yuklaymiz — xato bo'lsa, uzoq ASR'dan oldin bilinadi
+    # Til ma'lum bo'lsa, tarjima modelini boshida yuklaymiz (xato uzoq ASR'dan oldin bilinsin);
+    # "auto" bo'lsa — faqat kerak bo'lganda (masalan o'zbekcha videoga o'zbekcha subtitr uchun NLLB shart emas)
     tts = make_tts(args) if args.voice else None
-    translator = None if (src and same_language(src, args.target)) else make_translator(args)
-    print(f"Whisper modeli yuklanmoqda: {args.asr_model}")
-    asr = FasterWhisperASR(args.asr_model, device=args.device, compute_type=args.compute_type)
+    if src:
+        translator = None if same_language(src, args.target) else make_translator(args)
+    else:
+        translator = lambda: make_translator(args)  # noqa: E731
+    device, compute = resolve_compute(args.device, args.compute_type)
+    print(f"Whisper modeli yuklanmoqda: {args.asr_model} ({compute})")
+    if compute == "int8" and "large" in args.asr_model:
+        print("  Maslahat: GPU yo'q — tezroq ishlashi uchun --asr-model small yoki medium ni sinab ko'ring.")
+    asr = FasterWhisperASR(args.asr_model, device=device, compute_type=compute)
 
     res = prepare(path, args.target, asr, translator, tts, source=src, out_dir=args.out_dir,
                   do_mux=args.mux, audio_stream=args.audio_stream,

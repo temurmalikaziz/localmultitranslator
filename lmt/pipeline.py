@@ -72,7 +72,7 @@ def prepare(
     input_path: Path,
     target: str,
     asr: Transcriber,
-    translator: Translator | None,
+    translator: Translator | Callable[[], Translator] | None,
     tts: Synthesizer | None = None,
     source: str | None = None,
     out_dir: Path | None = None,
@@ -98,6 +98,8 @@ def prepare(
     t["asr"] = time.perf_counter() - t0
     how = "berilgan" if source else f"avtomatik aniqlandi, ishonch {tr.language_probability:.0%}"
     log(f"    Til: {lang_name(src)} ({src}) — {how}; {len(tr.segments)} ta gap")
+    if not source and tr.language_probability < 0.5:
+        log("    DIQQAT: til ishonchsiz aniqlandi. Noto'g'ri bo'lsa, --from <til> bilan qayta ishga tushiring.")
     source_srt = write_srt(Path(f"{stem}.{src}.srt"), tr.segments)
 
     # 2. Tarjima
@@ -108,6 +110,8 @@ def prepare(
     else:
         if translator is None:
             raise RuntimeError("Tarjima backendi tanlanmagan (--mt)")
+        if not hasattr(translator, "translate"):  # fabrika: model faqat kerak bo'lganda yuklanadi
+            translator = translator()
         log(f"2/4 Tarjima: {src} -> {target}...")
         texts = translator.translate([s.text for s in tr.segments], src, target, progress=_bar("MT", log))
         translated = [s.with_text(txt, target) for s, txt in zip(tr.segments, texts)]

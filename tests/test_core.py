@@ -92,3 +92,15 @@ def test_placements_no_overlap_and_bounded_delay():
     ends = [p.start + p.audio.size for p in pl]
     assert all(pl[i + 1].start >= ends[i] for i in range(len(pl) - 1))
     assert pl[1].start == 1500 and pl[2].start == 2000
+
+
+def test_group_and_split():
+    from lmt.segments import group_sentences, split_proportional
+    segs = [Segment(0, 3, "He tells us that at this"), Segment(3, 6, "festive season it rains."),
+            Segment(6, 8, "Good."), Segment(10, 11, "Far"), Segment(11, 40, "too long to merge here")]
+    assert group_sentences(segs) == [[0, 1], [2], [3], [4]]
+    parts = split_proportional("Bu bayram mavsumida yomg'ir yog'adi deb aytadi", [10, 10])
+    assert len(parts) == 2 and all(parts)
+    assert " ".join(parts) == "Bu bayram mavsumida yomg'ir yog'adi deb aytadi"
+    assert split_proportional("Bir", [5, 5, 5]) == ["Bir", "", ""]
+    assert split_proportional("bir ikki uch", [1, 1, 1]) == ["bir", "ikki", "uch"]

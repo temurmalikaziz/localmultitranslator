@@ -22,6 +22,51 @@ class Segment:
         return replace(self, text=text, lang=lang if lang is not None else self.lang)
 
 
+_SENTENCE_END = (".", "!", "?", "…", "。", "！", "？", '."', '?"', '!"')
+
+
+def group_sentences(segments: list[Segment], max_duration: float = 25.0, max_chars: int = 400,
+                    max_gap: float = 1.0) -> list[list[int]]:
+    """Whisper bitta gapni bir necha bo'lakka bo'lib yuborishi mumkin, tarjima esa to'liq gapda
+    ancha yaxshi chiqadi. Gap tugamagan bo'laklarni keyingisi bilan bitta guruhga yig'adi.
+    Natija: indekslar guruhlari, masalan [[0], [1, 2], [3]]."""
+    groups: list[list[int]] = []
+    for i, seg in enumerate(segments):
+        if groups:
+            g = groups[-1]
+            first, last = segments[g[0]], segments[g[-1]]
+            if (not last.text.rstrip().endswith(_SENTENCE_END)
+                    and seg.start - last.end <= max_gap
+                    and seg.end - first.start <= max_duration
+                    and sum(len(segments[j].text) for j in g) + len(seg.text) <= max_chars):
+                g.append(i)
+                continue
+        groups.append([i])
+    return groups
+
+
+def split_proportional(text: str, weights: list[float]) -> list[str]:
+    """Tarjima qilingan gapni asl bo'laklar uzunligiga mos ravishda so'z chegarasidan bo'ladi."""
+    words = text.split()
+    n = len(weights)
+    if n == 1:
+        return [text.strip()]
+    total = sum(weights) or n
+    clen = sum(len(w) + 1 for w in words) or 1
+    parts: list[list[str]] = [[] for _ in range(n)]
+    acc, k, target = 0.0, 0, weights[0] / total
+    for idx, w in enumerate(words):
+        remaining_words = len(words) - idx
+        remaining_parts = n - k - 1
+        # keyingi bo'lakka o'tish: ulush to'lgan bo'lsa yoki qolgan bo'laklarga so'z yetmay qolsa
+        if k < n - 1 and parts[k] and (acc / clen >= target or remaining_words <= remaining_parts):
+            k += 1
+            target += weights[k] / total
+        parts[k].append(w)
+        acc += len(w) + 1
+    return [" ".join(p) for p in parts]
+
+
 def format_timestamp(seconds: float) -> str:
     """0.5 -> '00:00:00,500' (SRT formati)."""
     if seconds < 0:

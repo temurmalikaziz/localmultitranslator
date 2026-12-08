@@ -12,7 +12,7 @@ from .asr import Transcriber
 from .dub import DubSettings, build_dub_track
 from .langs import iso639_2, lang_name, same_language
 from .mt import IdentityTranslator, Translator
-from .segments import Segment, write_srt
+from .segments import Segment, group_sentences, split_proportional, write_srt
 from .tts import Synthesizer
 
 Log = Callable[[str], None]
@@ -108,13 +108,19 @@ def prepare(
         log("2/4 Manba va maqsad tili bir xil — tarjima o'tkazib yuborildi")
         translated = list(tr.segments)
     else:
+        segs = tr.segments
+        groups = group_sentences(segs)
         if translator is None:
             raise RuntimeError("Tarjima backendi tanlanmagan (--mt)")
         if not hasattr(translator, "translate"):  # fabrika: model faqat kerak bo'lganda yuklanadi
             translator = translator()
         log(f"2/4 Tarjima: {src} -> {target}...")
-        texts = translator.translate([s.text for s in tr.segments], src, target, progress=_bar("MT", log))
-        translated = [s.with_text(txt, target) for s, txt in zip(tr.segments, texts)]
+        sentences = [" ".join(segs[i].text.strip() for i in g) for g in groups]
+        texts = translator.translate(sentences, src, target, progress=_bar("MT", log))
+        translated = []
+        for g, txt in zip(groups, texts):
+            pieces = split_proportional(txt, [len(segs[i].text) for i in g])
+            translated += [segs[i].with_text(p, target) for i, p in zip(g, pieces) if p]
     t["mt"] = time.perf_counter() - t0
     target_srt = write_srt(Path(f"{stem}.{target}.srt"), translated)
     log(f"    Subtitr: {target_srt}")

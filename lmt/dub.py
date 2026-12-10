@@ -15,7 +15,7 @@ from .tts import Synthesizer
 @dataclass
 class DubSettings:
     rate: int = MIX_RATE
-    duck_gain: float = 0.25  # gapirilayotganda asl ovoz balandligi (0..1)
+    duck_gain: float = 0.15  # gapirilayotganda asl ovoz balandligi (0..1)
     ramp: float = 0.15  # ducking o'tish vaqti, soniya
     max_speedup: float = 1.4  # TTS'ni eng ko'pi bilan necha marta tezlashtirish
     max_delay: float = 1.0  # bo'lak keyingi segmentga necha soniya "kirib ketishi" mumkin

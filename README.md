@@ -99,7 +99,7 @@ mpv kino.mp4 --audio-file=kino.uz.dub.mka --sub-file=kino.uz.srt
 
 VLC: *Audio → Audio Track* va *Subtitle → Sub Track* menyularidan tanlang.
 
-Foydali sozlamalar: `--duck 0.25` (gapirganda asl ovoz balandligi), `--max-speedup 1.4`
+Foydali sozlamalar: `--duck 0.15` (gapirganda asl ovoz balandligi), `--max-speedup 1.4`
 (tarjima ovozi uzun bo'lsa, eng ko'pi bilan necha marta tezlashtiriladi), `--audio-stream N`
 (videoda bir nechta audio trek bo'lsa).
 

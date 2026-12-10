@@ -57,7 +57,8 @@ class MMSTTS:
     (kirill yozuvi, shuning uchun lotin matn avtomatik kirillga o'giriladi).
     `model` — HuggingFace ID yoki lokal papka. Litsenziya: CC-BY-NC 4.0."""
 
-    def __init__(self, model: str = "facebook/mms-tts-uzb-script_cyrillic", device: str = "cpu"):
+    def __init__(self, model: str = "facebook/mms-tts-uzb-script_cyrillic", device: str = "cpu",
+                 speaking_rate: float = 1.0):
         try:
             import torch
             from transformers import AutoTokenizer, VitsModel
@@ -68,7 +69,11 @@ class MMSTTS:
         self.tokenizer = AutoTokenizer.from_pretrained(model)
         self.device = device
         self.rate = int(self.model.config.sampling_rate)
-        self.cyrillic = "cyrillic" in str(model).lower()
+        if speaking_rate and speaking_rate != 1.0:
+            self.model.speaking_rate = speaking_rate  # atempo'dan ko'ra tabiiyroq tezlik
+        # Yozuvni model nomidan emas, lug'atdan aniqlaymiz (fine-tune'lar nomida "cyrillic" bo'lmasligi mumkin)
+        vocab = self.tokenizer.get_vocab()
+        self.cyrillic = "ш" in vocab and "s" not in vocab
 
     def synthesize(self, text: str) -> tuple[np.ndarray, int]:
         if self.cyrillic:

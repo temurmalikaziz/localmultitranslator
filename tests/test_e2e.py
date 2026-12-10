@@ -129,3 +129,19 @@ def test_mux_keeps_source_subtitles(tmp_path, container, sub_codec, expect):
 class FakeASR4(FakeASR):
     def transcribe(self, audio, language=None, progress=None):
         return Transcript([Segment(0.5, 1.5, "Hi.", "en"), Segment(2.0, 3.0, "Bye.", "en")], "en", 0.9)
+
+
+class FakeASRSplit(FakeASR):
+    """Bitta gap ikki bo'lakka bo'lingan (birinchisi nuqtasiz)."""
+    def transcribe(self, audio, language=None, progress=None):
+        return Transcript([Segment(0.5, 2.0, "He tells us that at this", "en"),
+                           Segment(2.0, 3.5, "festive season it rains.", "en"),
+                           Segment(4.0, 5.5, "Fine.", "en")], "en", 0.9)
+
+
+def test_dub_uses_whole_sentences(video, tmp_path):
+    tts = FakeTTS()
+    res = prepare(video, "uz", FakeASRSplit(), FakeMT(), tts, out_dir=tmp_path, log=lambda *_: None)
+    assert tts.n == 2  # 2 ta gap -> 2 ta TTS chaqiruvi
+    blocks = res.target_srt.read_text().strip().split("\n\n")
+    assert len(blocks) == 3  # subtitr asl 3 bo'lak vaqti bilan qoladi

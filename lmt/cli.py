@@ -49,7 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--tts", choices=["piper", "mms"], default="piper")
     g.add_argument("--tts-model", help="Piper: .onnx fayl; MMS: HF ID yoki papka "
                                        "(standart: facebook/mms-tts-uzb-script_cyrillic)")
-    g.add_argument("--duck", type=float, default=0.25, help="Gapirganda asl ovoz balandligi 0..1 (standart 0.25)")
+    g.add_argument("--duck", type=float, default=0.15, help="Gapirganda asl ovoz balandligi 0..1 (standart 0.15)")
+    g.add_argument("--speaking-rate", type=float, default=1.1,
+                   help="TTS gapirish tezligi (MMS uchun, standart 1.1)")
     g.add_argument("--max-speedup", type=float, default=1.4, help="TTS'ni maksimal tezlashtirish (standart 1.4)")
 
     sub.add_parser("doctor", help="Muhitni tekshirish: ffmpeg, kutubxonalar, GPU, modellar")
@@ -68,7 +70,8 @@ def make_tts(args):
     if args.tts == "mms":
         from .tts import MMSTTS
         dev = "cuda" if args.device == "cuda" else "cpu"
-        return MMSTTS(args.tts_model or "facebook/mms-tts-uzb-script_cyrillic", device=dev)
+        return MMSTTS(args.tts_model or "facebook/mms-tts-uzb-script_cyrillic", device=dev,
+                      speaking_rate=args.speaking_rate)
     from .tts import PiperTTS
     if not args.tts_model:
         raise SystemExit("Piper uchun --tts-model <ovoz.onnx> bering (README: 'Ovoz modellari').")

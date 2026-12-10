@@ -107,6 +107,7 @@ def prepare(
     if same_language(src, target):
         log("2/4 Manba va maqsad tili bir xil — tarjima o'tkazib yuborildi")
         translated = list(tr.segments)
+        dub_segments = list(tr.segments)
     else:
         segs = tr.segments
         groups = group_sentences(segs)
@@ -118,6 +119,9 @@ def prepare(
         sentences = [" ".join(segs[i].text.strip() for i in g) for g in groups]
         texts = translator.translate(sentences, src, target, progress=_bar("MT", log))
         translated = []
+        # Dublyaj uchun har bir gap bitta yaxlit bo'lak: intonatsiya tabiiy, vaqt oralig'i kengroq
+        dub_segments = [Segment(segs[g[0]].start, segs[g[-1]].end, txt, target)
+                        for g, txt in zip(groups, texts) if txt.strip()]
         for g, txt in zip(groups, texts):
             pieces = split_proportional(txt, [len(segs[i].text) for i in g])
             translated += [segs[i].with_text(p, target) for i, p in zip(g, pieces) if p]
@@ -133,7 +137,7 @@ def prepare(
         log("3/4 Ovozli dublyaj yaratilmoqda...")
         s = dub_settings or DubSettings()
         original = A.load_audio(input_path, s.rate, audio_stream)
-        track, placements = build_dub_track(original, translated, tts, s, progress=_bar("TTS", log))
+        track, placements = build_dub_track(original, dub_segments, tts, s, progress=_bar("TTS", log))
         fast = sum(1 for p in placements if p.speedup > 1.01)
         cut = sum(1 for p in placements if p.trimmed)
         result.dub_audio = A.encode_audio(track, s.rate, Path(f"{stem}.{target}.dub.mka"))

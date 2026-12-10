@@ -12,6 +12,7 @@ from .asr import Transcriber
 from .dub import DubSettings, build_dub_track, pick_reference
 from .langs import iso639_2, lang_name, same_language
 from .mt import IdentityTranslator, Translator
+from .numbers import normalize_numbers
 from .segments import Segment, group_sentences, split_proportional, write_srt
 from .tts import Synthesizer
 
@@ -163,6 +164,8 @@ def prepare(
         s = dub_settings or DubSettings()
         original = A.load_audio(input_path, s.rate, audio_stream)
         _set_voice_reference(tts, voice_ref, original, s.rate, tr.segments, log)
+        if target == "uz":  # TTS raqamlarni so'z bilan yaxshiroq o'qiydi: "15-da" -> "o'n beshda"
+            dub_segments = [seg.with_text(normalize_numbers(seg.text), seg.lang) for seg in dub_segments]
         track, placements = build_dub_track(original, dub_segments, tts, s, progress=_bar("TTS", log))
         fast = sum(1 for p in placements if p.speedup > 1.01)
         cut = sum(1 for p in placements if p.trimmed)

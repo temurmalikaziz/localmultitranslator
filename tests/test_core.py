@@ -125,3 +125,17 @@ def test_pick_reference_longest_run():
     clip = pick_reference(audio, rate, segs, max_sec=10)
     assert clip[0] == 13 * rate and len(clip) == 10 * rate
     assert pick_reference(audio, rate, [Segment(0, 2, "a")]) is None
+
+
+def test_normalize_numbers_uz():
+    from lmt.numbers import normalize_numbers, number_to_words
+    assert number_to_words(0) == "nol"
+    assert number_to_words(1000) == "ming"
+    assert number_to_words(2026) == "ikki ming yigirma olti"
+    assert number_to_words(115) == "bir yuz o'n besh".replace("bir yuz", "yuz")
+    assert normalize_numbers("Corona 15-da yangi") == "Corona o'n beshda yangi"
+    assert normalize_numbers("3-chi qadam") == "uchinchi qadam"
+    assert normalize_numbers("20-asr") == "yigirmanchi asr"
+    assert normalize_numbers("2026-yil") == "ikki ming yigirma oltinchi yil"
+    assert normalize_numbers("1,5 kg va 100%") == "bir butun besh kg va yuz foiz"
+    assert normalize_numbers("v2.0 versiya") == "v2.0 versiya"

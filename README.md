@@ -64,17 +64,19 @@ lmt prepare kino.mp4 --to uz --mt ollama --mt-model qwen2.5:7b
 ```
 
 **3. Ovoz (TTS)**:
-- **O'zbekcha, eng tabiiy (tavsiya)**: Chatterbox —
+- **O'zbekcha, tabiiyroq talaffuz**: Chatterbox —
   [`Abduqayum/uzbek-tts-natural-speech-chatterbox`](https://huggingface.co/Abduqayum/uzbek-tts-natural-speech-chatterbox)
-  (MIT). To'g'ri o'zbekcha talaffuz va **ovoz klonlash**: `--voice-ref original` videodagi spikerning
-  o'z ovozi bilan gapiradi. Paket `torch==2.6` ni talab qiladi, shuning uchun alohida muhitga o'rnating:
+  (MIT, audiokitob o'qigan bitta diktor ovozi). Paket `torch==2.6` ni talab qiladi, alohida muhitga o'rnating:
   ```bash
   uv venv -p 3.12 .venv-cb && VIRTUAL_ENV=.venv-cb uv pip install -e '.[asr,nllb,chatterbox]'
-  .venv-cb/bin/lmt prepare kino.mp4 --to uz --voice --tts chatterbox --voice-ref original --mux
+  .venv-cb/bin/lmt prepare kino.mp4 --to uz --voice --tts chatterbox --mux
   ```
   Birinchi ishga tushirishda ~3.2 GB model yuklanadi. **Tezlik**: CPU'da ~4–6x real vaqt
-  (1 daqiqa nutq ≈ 5–6 daqiqa), NVIDIA GPU'da bir necha barobar tezroq. Chiqqan audioga Resemble AI
-  ko'rinmas suv belgisi (watermark) qo'shadi.
+  (1 daqiqa nutq ≈ 5–6 daqiqa), amalda NVIDIA GPU kerak. Audioga Resemble AI ko'rinmas suv belgisi qo'shadi.
+  - `--voice-ref ovoz.wav` — shu ovoz bilan gapiradi (5–10 s toza o'zbekcha nutq eng yaxshi natija beradi).
+  - `--voice-ref original` — videodagi spiker ovozini klonlaydi. Bu ovoz o'xshash chiqadi, lekin
+    spiker boshqa tilda gapirsa, uning urg'usi ham o'tadi: sinovda tushunarlilik pasaydi
+    (CER 0.17 → 0.30). Butun video uchun bitta ovoz ishlatiladi, shuning uchun ko'p qahramonli filmga mos emas.
 - **O'zbekcha, tez**: Meta MMS — `pip install -e '.[mms]'`, keyin `--tts mms` (standart model
   `facebook/mms-tts-uzb-script_cyrillic`, birinchi marta yuklanadi; lotin matn avtomatik kirillga o'giriladi).
   Litsenziya CC-BY-NC.

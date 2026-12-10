@@ -167,7 +167,7 @@ def cmd_doctor(_args) -> int:
         row(tool, bool(found), found or "o'rnatilmagan (majburiy)")
     print("Kutubxonalar:")
     for mod, extra, need in [("faster_whisper", "asr", True), ("ctranslate2", "nllb", False),
-                             ("sentencepiece", "nllb", False), ("piper_tts", "piper", False),
+                             ("sentencepiece", "nllb", False), ("piper_tts", "piper", False), ("chatterbox", "chatterbox", False),
                              ("transformers", "mms", False), ("yt_dlp", "url", False)]:
         has = importlib.util.find_spec(mod) is not None
         ok &= has or not need

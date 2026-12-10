@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "localmultitranslator"
+version = "0.1.0"
+description = "Lokal (oflayn) video tarjimon: subtitr va ovozli dublyaj"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = ["numpy>=1.24", "soundfile>=0.12"]
+
+[project.optional-dependencies]
+asr = ["faster-whisper>=1.1"]
+nllb = ["ctranslate2>=4.0", "sentencepiece>=0.2"]
+piper = ["piper-tts>=1.2"]
+mms = ["transformers>=4.40", "torch"]
+# torch==2.6 ni talab qiladi — alohida venv tavsiya etiladi
+chatterbox = ["chatterbox-tts>=0.1.7", "setuptools<81"]
+url = ["yt-dlp"]
+all = ["localmultitranslator[asr,nllb,piper,url]"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+lmt = "lmt.cli:main"
+
+[tool.setuptools]
+packages = ["lmt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

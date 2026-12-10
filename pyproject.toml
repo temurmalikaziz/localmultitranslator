@@ -16,6 +16,8 @@ asr = ["faster-whisper>=1.1"]
 nllb = ["ctranslate2>=4.0", "sentencepiece>=0.2"]
 piper = ["piper-tts>=1.2"]
 mms = ["transformers>=4.40", "torch"]
+# torch==2.6 ni talab qiladi — alohida venv tavsiya etiladi
+chatterbox = ["chatterbox-tts>=0.1.7", "setuptools<81"]
 url = ["yt-dlp"]
 all = ["localmultitranslator[asr,nllb,piper,url]"]
 dev = ["pytest>=8"]

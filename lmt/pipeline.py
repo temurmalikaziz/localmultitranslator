@@ -9,7 +9,7 @@ from typing import Callable
 
 from . import audio as A
 from .asr import Transcriber
-from .dub import DubSettings, build_dub_track
+from .dub import DubSettings, build_dub_track, pick_reference
 from .langs import iso639_2, lang_name, same_language
 from .mt import IdentityTranslator, Translator
 from .segments import Segment, group_sentences, split_proportional, write_srt
@@ -68,6 +68,30 @@ def _bar(prefix: str, log: Log) -> Callable[[float], None]:
     return cb
 
 
+def _set_voice_reference(tts, voice_ref, original, rate, segments, log) -> None:
+    """Ovoz klonlaydigan TTS uchun namunani o'rnatadi: fayl yo'li yoki "original" (videodagi spiker)."""
+    if not voice_ref or not hasattr(tts, "set_reference"):
+        return
+    if voice_ref != "original":
+        tts.set_reference(str(voice_ref))
+        log(f"    Ovoz namunasi: {voice_ref}")
+        return
+    clip = pick_reference(original, rate, segments)
+    if clip is None:
+        log("    Ogohlantirish: asl ovozdan yetarli uzun (3 s+) nutq topilmadi, standart ovoz ishlatiladi")
+        return
+    import tempfile
+    import soundfile as sf
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+        ref_path = f.name
+    try:
+        sf.write(ref_path, clip, rate)
+        tts.set_reference(ref_path)
+    finally:
+        Path(ref_path).unlink(missing_ok=True)
+    log(f"    Asl spiker ovozi klonlanmoqda ({len(clip) / rate:.1f} s namuna)")
+
+
 def prepare(
     input_path: Path,
     target: str,
@@ -79,6 +103,7 @@ def prepare(
     do_mux: bool = False,
     dub_settings: DubSettings | None = None,
     audio_stream: int | None = None,
+    voice_ref: str | None = None,
     log: Log = print,
 ) -> PrepareResult:
     A.require_ffmpeg()
@@ -137,6 +162,7 @@ def prepare(
         log("3/4 Ovozli dublyaj yaratilmoqda...")
         s = dub_settings or DubSettings()
         original = A.load_audio(input_path, s.rate, audio_stream)
+        _set_voice_reference(tts, voice_ref, original, s.rate, tr.segments, log)
         track, placements = build_dub_track(original, dub_segments, tts, s, progress=_bar("TTS", log))
         fast = sum(1 for p in placements if p.speedup > 1.01)
         cut = sum(1 for p in placements if p.trimmed)

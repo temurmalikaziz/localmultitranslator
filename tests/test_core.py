@@ -104,3 +104,24 @@ def test_group_and_split():
     assert " ".join(parts) == "Bu bayram mavsumida yomg'ir yog'adi deb aytadi"
     assert split_proportional("Bir", [5, 5, 5]) == ["Bir", "", ""]
     assert split_proportional("bir ikki uch", [1, 1, 1]) == ["bir", "ikki", "uch"]
+
+
+def test_split_for_tts_bounds():
+    from lmt.tts import split_for_tts
+    text = "Qisqa gap. " + ", ".join(["juda uzun bo'lak matn"] * 20) + ". Oxiri!"
+    chunks = split_for_tts(text, max_chars=60)
+    assert chunks[0] == "Qisqa gap." and chunks[-1] == "Oxiri!"
+    assert all(len(c) <= 60 for c in chunks)
+    assert " ".join(chunks).replace(" ", "") == text.replace(" ", "")
+
+
+def test_pick_reference_longest_run():
+    import numpy as np
+    from lmt.dub import pick_reference
+    from lmt.segments import Segment
+    rate = 100
+    audio = np.arange(30 * rate, dtype=np.float32)
+    segs = [Segment(0, 2, "a"), Segment(5, 8, "b"), Segment(8.2, 12, "c"), Segment(13, 30, "d")]
+    clip = pick_reference(audio, rate, segs, max_sec=10)
+    assert clip[0] == 13 * rate and len(clip) == 10 * rate
+    assert pick_reference(audio, rate, [Segment(0, 2, "a")]) is None

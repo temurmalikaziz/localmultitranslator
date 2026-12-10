@@ -18,7 +18,7 @@ video/URL ─▶ ffmpeg ─▶ Whisper (faster-whisper + Silero VAD, tilni avto-
                          │
                          ├─▶ video.<til>.srt
                          ▼  (--voice)
-                  TTS: Piper yoki Meta MMS ─▶ tezlikni moslash (atempo) ─▶ ducking + aralashtirish
+                  TTS: Chatterbox/MMS/Piper ─▶ tezlikni moslash (atempo) ─▶ ducking + aralashtirish
                          │
                          ├─▶ video.<til>.dub.mka
                          ▼  (--mux)
@@ -64,7 +64,18 @@ lmt prepare kino.mp4 --to uz --mt ollama --mt-model qwen2.5:7b
 ```
 
 **3. Ovoz (TTS)**:
-- **O'zbekcha**: Meta MMS — `pip install -e '.[mms]'`, keyin `--tts mms` (standart model
+- **O'zbekcha, eng tabiiy (tavsiya)**: Chatterbox —
+  [`Abduqayum/uzbek-tts-natural-speech-chatterbox`](https://huggingface.co/Abduqayum/uzbek-tts-natural-speech-chatterbox)
+  (MIT). To'g'ri o'zbekcha talaffuz va **ovoz klonlash**: `--voice-ref original` videodagi spikerning
+  o'z ovozi bilan gapiradi. Paket `torch==2.6` ni talab qiladi, shuning uchun alohida muhitga o'rnating:
+  ```bash
+  uv venv -p 3.12 .venv-cb && VIRTUAL_ENV=.venv-cb uv pip install -e '.[asr,nllb,chatterbox]'
+  .venv-cb/bin/lmt prepare kino.mp4 --to uz --voice --tts chatterbox --voice-ref original --mux
+  ```
+  Birinchi ishga tushirishda ~3.2 GB model yuklanadi. **Tezlik**: CPU'da ~4–6x real vaqt
+  (1 daqiqa nutq ≈ 5–6 daqiqa), NVIDIA GPU'da bir necha barobar tezroq. Chiqqan audioga Resemble AI
+  ko'rinmas suv belgisi (watermark) qo'shadi.
+- **O'zbekcha, tez**: Meta MMS — `pip install -e '.[mms]'`, keyin `--tts mms` (standart model
   `facebook/mms-tts-uzb-script_cyrillic`, birinchi marta yuklanadi; lotin matn avtomatik kirillga o'giriladi).
   Litsenziya CC-BY-NC.
 - Piper'da hozircha o'zbek ovozi **yo'q** (rus, ingliz, turk, qozoq va boshqalar bor).
@@ -116,7 +127,7 @@ lmt/
   pipeline.py   # prepare jarayoni
   asr.py        # faster-whisper
   mt.py         # NLLB (CTranslate2), Ollama
-  tts.py        # Piper, MMS
+  tts.py        # Piper, MMS, Chatterbox
   translit.py   # o'zbek lotin -> kirill
   dub.py        # joylashtirish, tezlashtirish, ducking, aralashtirish
   audio.py      # ffmpeg yordamchi funksiyalari, mux

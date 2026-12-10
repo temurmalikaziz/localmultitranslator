@@ -145,3 +145,23 @@ def test_dub_uses_whole_sentences(video, tmp_path):
     assert tts.n == 2  # 2 ta gap -> 2 ta TTS chaqiruvi
     blocks = res.target_srt.read_text().strip().split("\n\n")
     assert len(blocks) == 3  # subtitr asl 3 bo'lak vaqti bilan qoladi
+
+
+class FakeCloningTTS(FakeTTS):
+    def __init__(self):
+        super().__init__()
+        self.refs = []
+
+    def set_reference(self, path):
+        import soundfile as sf
+        data, rate = sf.read(path)
+        self.refs.append(len(data) / rate)
+
+
+def test_voice_ref_original_clones_speaker(video, tmp_path):
+    tts = FakeCloningTTS()
+    logs = []
+    prepare(video, "uz", FakeASRSplit(), FakeMT(), tts, out_dir=tmp_path,
+            voice_ref="original", log=logs.append)
+    assert len(tts.refs) == 1 and 3.0 <= tts.refs[0] <= 10.0
+    assert any("klonlanmoqda" in str(m) for m in logs)

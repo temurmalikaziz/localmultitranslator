@@ -138,3 +138,26 @@ def build_dub_track(original: np.ndarray, segments: Sequence[Segment], tts: Synt
     if progress:
         progress(1.0)
     return track, placements
+
+
+def pick_reference(original: np.ndarray, rate: int, segments: list, max_sec: float = 10.0,
+                   min_sec: float = 3.0) -> np.ndarray | None:
+    """Ovoz klonlash uchun asl audiodan eng uzun uzluksiz nutq bo'lagini (<= max_sec) tanlaydi.
+
+    Ketma-ket segmentlar orasidagi pauza 0.5 s dan kam bo'lsa, bitta bo'lak deb hisoblanadi.
+    Hech bo'lmaganda min_sec uzunlikdagi bo'lak topilmasa None qaytaradi.
+    """
+    runs: list[tuple[float, float]] = []
+    for seg in sorted(segments, key=lambda x: x.start):
+        if runs and seg.start - runs[-1][1] < 0.5:
+            runs[-1] = (runs[-1][0], seg.end)
+        else:
+            runs.append((seg.start, seg.end))
+    if not runs:
+        return None
+    start, end = max(runs, key=lambda r: r[1] - r[0])
+    if end - start < min_sec:
+        return None
+    end = min(end, start + max_sec)
+    clip = original[int(start * rate):int(end * rate)]
+    return clip if clip.size >= int(min_sec * rate) else None

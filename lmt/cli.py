@@ -46,9 +46,13 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--ollama-host", default="http://localhost:11434")
 
     g = pr.add_argument_group("TTS (ovoz)")
-    g.add_argument("--tts", choices=["piper", "mms"], default="piper")
+    g.add_argument("--tts", choices=["piper", "mms", "chatterbox"], default="piper",
+                   help="chatterbox: eng tabiiy o'zbekcha ovoz + klonlash (GPU tavsiya etiladi)")
     g.add_argument("--tts-model", help="Piper: .onnx fayl; MMS: HF ID yoki papka "
                                        "(standart: facebook/mms-tts-uzb-script_cyrillic)")
+    g.add_argument("--voice-ref", metavar="WAV|original",
+                   help="Chatterbox: shu ovoz bilan gapirish (5–10 s wav) yoki 'original' — "
+                        "videodagi spiker ovozini klonlash")
     g.add_argument("--duck", type=float, default=0.15, help="Gapirganda asl ovoz balandligi 0..1 (standart 0.15)")
     g.add_argument("--speaking-rate", type=float, default=1.1,
                    help="TTS gapirish tezligi (MMS uchun, standart 1.1)")
@@ -67,6 +71,9 @@ def make_translator(args):
 
 
 def make_tts(args):
+    if args.tts == "chatterbox":
+        from .tts import ChatterboxUzTTS
+        return ChatterboxUzTTS(device="cuda" if args.device == "cuda" else "cpu")
     if args.tts == "mms":
         from .tts import MMSTTS
         dev = "cuda" if args.device == "cuda" else "cpu"
@@ -137,7 +144,7 @@ def cmd_prepare(args) -> int:
     asr = FasterWhisperASR(args.asr_model, device=device, compute_type=compute)
 
     res = prepare(path, args.target, asr, translator, tts, source=src, out_dir=args.out_dir,
-                  do_mux=args.mux, audio_stream=args.audio_stream,
+                  do_mux=args.mux, audio_stream=args.audio_stream, voice_ref=args.voice_ref,
                   dub_settings=DubSettings(duck_gain=args.duck, max_speedup=args.max_speedup))
     total = sum(res.timings.values())
     times = ", ".join(f"{k} {v:.1f}s" for k, v in res.timings.items())
